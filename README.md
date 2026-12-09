@@ -18,13 +18,17 @@
 - SHA256 verification when a GitHub release asset exposes a digest;
 - project QR code and AIO-style footer/UI.
 
-## Installation — command remains unchanged
+## Installation — Enigma2 with Python 3
+
+The installer requires Python 3. The GitHub release named `v1.0-iptv` contains the IPTV picon archive, not an installer for the PiconUpdater plugin. Install the plugin using the command below.
 
 ```sh
 wget -qO - https://raw.githubusercontent.com/OliOli2013/PiconUpdater/main/installer.sh | /bin/sh
 ```
 
 The public command, package name `enigma2-plugin-extensions-piconupdater`, plugin directory `Extensions/PiconUpdater`, and repository path remain compatible with existing installers and other Enigma2 plugins.
+
+Before installing a replacement picon set, back up any custom logos in the selected destination. The installer removes the old picons in that location after validating the new package.
 
 ## Controls
 
@@ -35,6 +39,6 @@ The public command, package name `enigma2-plugin-extensions-piconupdater`, plugi
 - **INFO / 0** — project website QR code
 - **Red / Exit** — close
 
-Project website: https://olioli2013.github.io/aio-iptv-projekt/
+Project website: https://aio-iptv-projekt.pages.dev/
 
 Author: **Paweł Pawełek**
