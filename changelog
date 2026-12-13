@@ -1,3 +1,8 @@
+PiconUpdater 2.0.2 — 2026-12-13
+
+- Nowe picony są sprawdzane obok poprzedniego zestawu. Brak miejsca, niepełna paczka i przerwany zapis nie powodują usunięcia poprzednich piconów.
+- Obowiązkowa weryfikacja HTTPS w katalogu i instalatorze. Restart GUI wybiera użytkownik.
+
 PiconUpdater 2.0.1 — 2026-08-21
 
 - Naprawiono brak opisów na kolorowych przyciskach: wymuszone zPosition i biały tekst nad belkami kolorów.

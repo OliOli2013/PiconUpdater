@@ -38,12 +38,12 @@ rm -rf "$STAGE" "$BACKUP"
 
 say "Pobieranie najnowszej wersji z GitHub..."
 if command -v wget >/dev/null 2>&1; then
-    if ! wget -q -O "$TMP_ZIP" "$REPO_URL"; then
-        say "Standardowa weryfikacja TLS nie powiodła się; ponawiam dla starszego obrazu Enigma2."
-        wget --no-check-certificate -q -O "$TMP_ZIP" "$REPO_URL"
-    fi
+    wget -q -O "$TMP_ZIP" "$REPO_URL" || {
+        say "Błąd pobierania HTTPS. Sprawdź połączenie, zegar tunera i certyfikaty CA."
+        exit 1
+    }
 elif command -v curl >/dev/null 2>&1; then
-    curl -fL --connect-timeout 20 --max-time 120 -o "$TMP_ZIP" "$REPO_URL"
+    curl -fL --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 120 -o "$TMP_ZIP" "$REPO_URL"
 else
     say "BŁĄD: brak wget i curl."
     exit 1
@@ -122,6 +122,5 @@ COMMITTED=1
 sync 2>/dev/null || true
 
 say "Instalacja zakończona: $(cat "$PLUGIN_PATH/version" 2>/dev/null || echo 'nowa wersja')"
-say "Restart GUI..."
-killall -9 enigma2 2>/dev/null || true
+say "Uruchom ponownie GUI Enigma2, aby użyć nowej wersji."
 exit 0

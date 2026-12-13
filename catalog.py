@@ -16,7 +16,7 @@ except ImportError:  # Python 2 fallback for a few older images
     from urllib2 import Request, urlopen
     from urlparse import urlparse
 
-PLUGIN_VERSION = "2.0.1"
+PLUGIN_VERSION = "2.0.2"
 GITHUB_RELEASES_API = "https://api.github.com/repos/picons/picons/releases?per_page=20"
 PLUGIN_VERSION_URL = "https://raw.githubusercontent.com/OliOli2013/PiconUpdater/main/version"
 CACHE_FILE = "/etc/enigma2/piconupdater_catalog.json"
@@ -174,16 +174,7 @@ def _open_https(url, timeout=15):
         "User-Agent": USER_AGENT,
         "Accept": "application/vnd.github+json, application/json;q=0.9, */*;q=0.1",
     })
-    try:
-        return urlopen(req, timeout=timeout)
-    except Exception as first_error:
-        # Older Enigma2 images can ship an outdated CA bundle. Retry only HTTPS
-        # to GitHub hosts with TLS verification disabled rather than disabling it globally.
-        try:
-            ctx = ssl._create_unverified_context()
-            return urlopen(req, timeout=timeout, context=ctx)
-        except TypeError:
-            raise first_error
+    return urlopen(req, timeout=timeout, context=ssl.create_default_context())
 
 
 def fetch_text(url, timeout=12):

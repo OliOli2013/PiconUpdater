@@ -31,10 +31,10 @@ from .catalog import (
     logo_label, remote_plugin_version, semver_tuple, download_file,
     scope_satellites, satellite_label, item_supports_satellite,
 )
-from .storage import storage_targets, target_by_id, free_space, validate_package, estimate_install_bytes, install_package, clear_picons
+from .storage import storage_targets, target_by_id, free_space, replace_package, clear_picons
 
 PLUGIN_PATH = os.path.dirname(os.path.realpath(__file__))
-SITE_URL = "https://olioli2013.github.io/aio-iptv-projekt/"
+SITE_URL = "https://aio-iptv-projekt.pages.dev/"
 INSTALL_COMMAND = "wget -qO - https://raw.githubusercontent.com/OliOli2013/PiconUpdater/main/installer.sh | /bin/sh"
 
 TEXT = {
@@ -72,7 +72,7 @@ TEXT = {
         "update": "AKTUALIZACJA",
         "installed": "ZAINSTALOWANE",
         "normal": "Dostępne",
-        "confirm_install": "Zainstalować wybrany zestaw piconów?\n\n%s\n\nLokalizacja: %s\n\nUWAGA: po poprawnym pobraniu i sprawdzeniu paczki obecne picony w tej lokalizacji zostaną usunięte, a następnie zainstalowany zostanie nowy zestaw.",
+        "confirm_install": "Zainstalować wybrany zestaw piconów?\n\n%s\n\nLokalizacja: %s\n\nUWAGA: po sprawdzeniu nowego zestawu zastąpi on wszystkie picony w tej lokalizacji. Potrzebne jest miejsce na oba zestawy.",
         "clearing_old": "Usuwanie poprzednich piconów",
         "downloading": "Pobieranie: %s",
         "installing": "Instalowanie piconów: %s",
@@ -131,7 +131,7 @@ TEXT = {
         "update": "UPDATE",
         "installed": "INSTALLED",
         "normal": "Available",
-        "confirm_install": "Install the selected picon set?\n\n%s\n\nLocation: %s\n\nNOTE: after the package is downloaded and verified, current picons in this location will be removed before the new set is installed.",
+        "confirm_install": "Install the selected picon set?\n\n%s\n\nLocation: %s\n\nNOTE: the verified set will replace all existing picons at this location. Both sets must fit on the device.",
         "clearing_old": "Removing previous picons",
         "downloading": "Downloading: %s",
         "installing": "Installing picons: %s",
@@ -673,7 +673,10 @@ class PiconUpdaterMain(Screen):
             if value == "*":
                 return _t("all")
             return fn(value) if fn else value
-        loc = target_by_id(self.location_id)
+        try:
+            loc = target_by_id(self.location_id)
+        except IOError:
+            loc = {"label": self.location_id + " (!)"}
         sat = self.filters.get("satellite", "*")
         sat_text = _t("satellite_all") if sat == "*" else satellite_label(sat)
         text = "%s: %s • %s • %s • %s • %s • %s    |    %s: %s" % (
@@ -770,7 +773,11 @@ class PiconUpdaterMain(Screen):
             return
         item = dict(item)
         item["selected_satellite"] = self.filters.get("satellite", "*")
-        target = target_by_id(self.location_id)
+        try:
+            target = target_by_id(self.location_id)
+        except IOError as exc:
+            self.session.open(MessageBox, str(exc), MessageBox.TYPE_ERROR)
+            return
         msg = _t("confirm_install") % (self._row_text(item), target.get("label", target.get("path", "")))
         self.session.openWithCallback(lambda ok: self._start_install(item, target) if ok else None, MessageBox, msg, MessageBox.TYPE_YESNO)
 
@@ -785,28 +792,16 @@ class PiconUpdaterMain(Screen):
             try:
                 need = int(item.get("size") or 0)
                 free = free_space("/tmp")
-                if need and free and free < int(need * 1.35):
+                if free <= 0 or free < int(need * 1.35):
                     raise IOError("Za mało miejsca w /tmp: potrzeba ok. %s, wolne %s" % (_human_bytes(need * 1.35), _human_bytes(free)))
 
                 def dprog(done, total):
                     self.work_queue.put(("progress", _t("downloading").split(":")[0], done, total))
                 download_file(item.get("download_url"), tmp, progress=dprog, timeout=120, expected_digest=item.get("digest", ""))
 
-                # Fully validate the downloaded archive before touching existing picons.
-                # Only after successful validation do we remove the old set. This gives
-                # the update access to the space occupied by previous picons without
-                # risking deletion because of a corrupt/incomplete download.
-                validate_package(tmp, item)
-                self.work_queue.put(("progress", _t("clearing_old"), 0, 0))
-                clear_picons(target)
-                required = estimate_install_bytes(tmp, item, target)
-                target_free = free_space(target.get("path", "/"))
-                if required and target_free and target_free < required:
-                    raise IOError("Za mało miejsca po usunięciu poprzednich piconów: potrzeba ok. %s, wolne %s" % (_human_bytes(required), _human_bytes(target_free)))
-
                 def iprog(done, total):
                     self.work_queue.put(("progress", _t("installing").split(":")[0], done, total))
-                result = install_package(tmp, item, target, progress=iprog)
+                result = replace_package(tmp, item, target, progress=iprog)
                 self.work_queue.put(("install_done", item, result))
             except Exception as e:
                 self.work_queue.put(("error", str(e)))
@@ -848,7 +843,11 @@ class PiconUpdaterMain(Screen):
                 pass
             self.session.open(MessageBox, _t("clear_cache_ok"), MessageBox.TYPE_INFO, timeout=4)
         elif action == "clear":
-            target = target_by_id(self.location_id)
+            try:
+                target = target_by_id(self.location_id)
+            except IOError as exc:
+                self.session.open(MessageBox, str(exc), MessageBox.TYPE_ERROR)
+                return
             msg = _t("confirm_clear") % target.get("path", "")
             self.session.openWithCallback(lambda ok: self._do_clear(target) if ok else None, MessageBox, msg, MessageBox.TYPE_YESNO)
         elif action == "update":

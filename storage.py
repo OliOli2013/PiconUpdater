@@ -2,6 +2,8 @@
 from __future__ import print_function
 
 import os
+import fcntl
+import stat
 import posixpath
 import shutil
 import tarfile
@@ -50,7 +52,7 @@ def target_by_id(target_id):
     for item in storage_targets():
         if item["id"] == target_id:
             return item
-    return storage_targets()[0]
+    raise IOError("Wybrany nośnik jest niedostępny. Wybierz lokalizację ponownie.")
 
 
 def ensure_target(target):
@@ -63,8 +65,10 @@ def ensure_target(target):
             if os.path.islink("/picon"):
                 current = os.path.realpath("/picon")
                 if current != os.path.realpath(path):
-                    os.unlink("/picon")
-                    os.symlink(path, "/picon")
+                    with tempfile.TemporaryDirectory(prefix=".picon-link-", dir="/") as work:
+                        link = os.path.join(work, "picon")
+                        os.symlink(path, link)
+                        os.replace(link, "/picon")
                     symlink_message = "/picon -> %s" % path
             elif not os.path.exists("/picon"):
                 os.symlink(path, "/picon")
@@ -540,3 +544,93 @@ def clear_picons(target):
             except Exception:
                 pass
     return removed
+
+
+def _check_stage(path, expected):
+    def stop(error):
+        raise error
+    count = 0
+    for root, dirs, files in os.walk(path, onerror=stop):
+        for name in files:
+            if name.lower().endswith(".png"):
+                logo = os.path.join(root, name)
+                if (not os.path.isfile(logo) or not os.path.getsize(logo)
+                        or not os.path.realpath(logo).startswith(path + os.sep)):
+                    raise IOError("Niekompletny picon: " + name)
+                count += 1
+    if not expected or count != expected:
+        raise IOError("Niepełny zestaw piconów: %s/%s" % (count, expected))
+
+
+def _keep_other_files(old, new):
+    # Carry over unrelated data only after extraction. Never write through an old link.
+    for name in os.listdir(old):
+        src, dst = os.path.join(old, name), os.path.join(new, name)
+        mode = os.lstat(src).st_mode
+        if stat.S_ISDIR(mode):
+            if os.path.ismount(src) or os.path.islink(dst):
+                raise IOError("Nie można zastąpić katalogu: " + src)
+            if not os.path.isdir(dst):
+                os.mkdir(dst)
+            _keep_other_files(src, dst)
+        elif name.lower().endswith(".png") or name == ".piconupdater_reload":
+            continue
+        elif os.path.lexists(dst):
+            raise IOError("Konflikt plików: " + src)
+        elif stat.S_ISLNK(mode):
+            os.symlink(os.readlink(src), dst)
+        elif stat.S_ISREG(mode):
+            shutil.copy2(src, dst)
+        else:
+            raise IOError("Niestandardowy plik: " + src)
+
+
+def replace_package(package_path, item, target, progress=None):
+    """Prepare a complete sibling on the same volume before touching the live set."""
+    expected = validate_package(package_path, item)
+    live = os.path.realpath(target["path"])
+    parent, name = os.path.split(live)
+    if not name or os.path.ismount(live) or (os.path.islink(target["path"]) and name != "picon"):
+        raise IOError("Wybierz osobny katalog piconów.")
+    if target.get("id", "").startswith("ext:") and target["id"][4:] not in _mount_points():
+        raise IOError("Nośnik jest odłączony.")
+    prefix = os.path.join(parent, "." + name + ".piconupdater")
+    backup = prefix + ".previous"
+    with open(prefix + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if os.path.lexists(backup):
+            if not os.path.lexists(live) and not os.path.islink(backup) and os.path.isdir(backup):
+                os.rename(backup, live)
+            else:
+                raise IOError("Sprawdź zachowaną kopię: " + backup)
+        if os.path.lexists(live) and not os.path.isdir(live):
+            raise IOError("Cel nie jest katalogiem.")
+        stage = tempfile.mkdtemp(prefix="." + name + ".new-", dir=parent)
+        try:
+            staged = {"id": "flash", "path": stage}
+            required = estimate_install_bytes(package_path, item, staged)
+            available = free_space(stage)
+            if available <= 0 or required <= 0 or available < required:
+                raise IOError("Za mało miejsca lub błąd pomiaru. Potrzeba %s B, wolne %s B." %
+                              (required, available))
+            result = install_package(package_path, item, staged, progress)
+            _check_stage(stage, expected)
+            had_old = os.path.isdir(live)
+            if had_old:
+                _keep_other_files(live, stage)
+            os.chmod(stage, stat.S_IMODE(os.stat(live).st_mode) if had_old else 0o755)
+            if had_old:
+                os.rename(live, backup)
+            try:
+                os.rename(stage, live)
+            except BaseException:
+                if had_old:
+                    os.rename(backup, live)
+                raise
+            if had_old:
+                shutil.rmtree(backup, ignore_errors=True)
+            result["path"], result["symlink"] = ensure_target(target)
+            return result
+        finally:
+            if os.path.isdir(stage):
+                shutil.rmtree(stage, ignore_errors=True)

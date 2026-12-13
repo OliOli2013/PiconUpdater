@@ -173,5 +173,68 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(storage.clear_picons(target), 2)
 
 
+class ReplacementTests(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+        self.mock = mock
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.live = os.path.join(tmp.name, 'picon')
+        os.mkdir(self.live)
+        self.target = dict(id='flash', path=self.live)
+        self.archive = os.path.join(tmp.name, 'icons.ipk')
+        build_test_ipk(self.archive)
+        self.old = os.path.join(self.live, 'old.png')
+        self.notes = os.path.join(self.live, 'notes.txt')
+        for path in (self.old, self.notes):
+            with open(path, 'wb') as out:
+                out.write(b'old')
+
+    def replace(self):
+        return storage.replace_package(self.archive, dict(format='ipk'), self.target)
+
+    def test_full_or_unknown_space(self):
+        for free in (0, 25):
+            with self.mock.patch.object(storage, 'free_space', return_value=free):
+                with self.assertRaises(IOError):
+                    self.replace()
+                self.assertTrue(os.path.isfile(self.old))
+
+    def test_failed_write(self):
+        with self.mock.patch.object(storage, '_copy_stream', side_effect=IOError('full')):
+            with self.assertRaises(IOError):
+                self.replace()
+        self.assertTrue(os.path.isfile(self.old))
+
+    def test_incomplete(self):
+        with self.mock.patch.object(storage, 'install_package', return_value={'count': 1}):
+            with self.assertRaises(IOError):
+                self.replace()
+        self.assertTrue(os.path.isfile(self.old))
+
+    def test_failed_swap(self):
+        rename = os.rename
+        def fail_new(src, dst):
+            if '.new-' in src:
+                raise IOError('busy')
+            rename(src, dst)
+        with self.mock.patch.object(os, 'rename', side_effect=fail_new):
+            with self.assertRaises(IOError):
+                self.replace()
+        self.assertTrue(os.path.isfile(self.old))
+
+    def test_switch(self):
+        self.assertEqual(self.replace()['path'], self.live)
+        self.assertTrue(os.path.exists(self.notes))
+        self.assertTrue(os.path.isfile(os.path.join(self.live,'1_0_1_TEST.png')))
+        self.assertFalse(os.path.exists(self.old))
+
+    def test_https_does_not_retry_insecurely(self):
+        with self.mock.patch.object(catalog, 'urlopen', side_effect=IOError('TLS')) as request:
+            with self.assertRaises(IOError):
+                catalog._open_https(catalog.PLUGIN_VERSION_URL)
+            self.assertEqual(request.call_count, 1)
+
+
 if __name__ == '__main__':
     unittest.main()

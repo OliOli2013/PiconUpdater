@@ -1,0 +1,5 @@
+{
+  "tag": "v2.0.2",
+  "title": "PiconUpdater 2.0.2",
+  "notes": "Poprzedni zestaw piconów jest zachowany do weryfikacji nowego. Poprawiono obsługę braku miejsca, błędów zapisu i certyfikatów HTTPS. Wymagany Python 3."
+}

@@ -1,5 +1,6 @@
 #!/bin/sh
-set -e
+set -eu
+export LC_ALL=C
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 VERSION="$(cat "$ROOT/version")"
 OUT="${1:-$ROOT/dist}"
@@ -28,15 +29,15 @@ Homepage: https://github.com/OliOli2013/PiconUpdater
 License: MIT
 EOF
 printf '2.0\n' > "$WORK/debian-binary"
-( cd "$CTRL" && tar -czf "$WORK/control.tar.gz" . )
-( cd "$PKG" && tar -czf "$WORK/data.tar.gz" . )
+( cd "$CTRL" && tar --sort=name --format=gnu --owner=0 --group=0 --mtime=@0 -czf "$WORK/control.tar.gz" . )
+( cd "$PKG" && tar --sort=name --format=gnu --owner=0 --group=0 --mtime=@0 -czf "$WORK/data.tar.gz" . )
 python3 - "$WORK" "$OUT/enigma2-plugin-extensions-piconupdater_${VERSION}_all.ipk" <<'PY'
 import os, sys, time
 work, out = sys.argv[1], sys.argv[2]
 files = ['debian-binary','control.tar.gz','data.tar.gz']
 def header(name, size):
     # SysV ar header: 16/12/6/6/8/10 + magic
-    return ('%-16s%-12d%-6d%-6d%-8o%-10d`\n' % (name+'/', int(time.time()), 0, 0, 0o100644, size)).encode('ascii')
+    return ('%-16s%-12d%-6d%-6d%-8o%-10d`\n' % (name+'/', 0, 0, 0, 0o100644, size)).encode('ascii')
 with open(out,'wb') as dst:
     dst.write(b'!<arch>\n')
     for name in files:
@@ -46,3 +47,8 @@ with open(out,'wb') as dst:
 print(out)
 PY
 rm -rf "$WORK"
+
+name=enigma2-plugin-extensions-piconupdater_${VERSION}_all
+cd "$OUT"
+cp "$name.ipk" "$name.deb"
+sha256sum "$name.ipk" "$name.deb" > SHA256SUMS

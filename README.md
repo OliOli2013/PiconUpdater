@@ -1,6 +1,6 @@
-# PiconUpdater 2.0.1 for Enigma2
+# PiconUpdater 2.0.2 for Enigma2
 
-**PiconUpdater** is a rebuilt Enigma2 picon browser, updater and installer by **Paweł Pawełek**. Version 2.0.1 continues the rebuilt architecture introduced in 2.0.0 and replaces the old static package list with a dynamic catalog built from current releases of `picons/picons` and keeps the custom AIO IPTV source.
+**PiconUpdater** is a rebuilt Enigma2 picon browser, updater and installer by **Paweł Pawełek**. Version 2.0.2 continues the rebuilt architecture introduced in 2.0.0 and replaces the old static package list with a dynamic catalog built from current releases of `picons/picons` and keeps the custom AIO IPTV source.
 
 ## Main functions
 
@@ -10,7 +10,7 @@
 - deterministic per-satellite SRP installation (for example 13.0E, 19.2E, 23.5E or 28.2E) by filtering Enigma2 service-reference namespaces inside the upstream package;
 - currently published FULL packages and dedicated channel-list releases such as 13E/19E/23E/28E when available upstream;
 - Flash / USB / HDD / other `/media` targets;
-- update-safe installation: the new package is downloaded and validated first, then old picons in the selected location are removed before writing the replacement set;
+- update-safe installation: the full replacement is staged and verified on the destination filesystem before switching directories;
 - for a concrete SRP satellite, only matching service-reference picons are dereferenced and installed — the huge shared `logos/` tree and unrelated satellites are skipped;
 - support for official picons `logos/` + symlink/hardlink structure when installing a whole package;
 - `.ipk` and `.tar.xz` sources;
@@ -28,7 +28,7 @@ wget -qO - https://raw.githubusercontent.com/OliOli2013/PiconUpdater/main/instal
 
 The public command, package name `enigma2-plugin-extensions-piconupdater`, plugin directory `Extensions/PiconUpdater`, and repository path remain compatible with existing installers and other Enigma2 plugins.
 
-Before installing a replacement picon set, back up any custom logos in the selected destination. The installer removes the old picons in that location after validating the new package.
+Before installing a replacement picon set, back up any custom logos in the selected destination. Allow room for both sets. A successful replacement replaces all PNGs in that location. Non-PNG files are retained. The installer requires a valid clock and CA certificates. Restart the GUI when ready.
 
 ## Controls
 
