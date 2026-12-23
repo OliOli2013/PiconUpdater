@@ -8,33 +8,49 @@ set -e
 PLUGIN_PATH="/usr/lib/enigma2/python/Plugins/Extensions/PiconUpdater"
 PLUGIN_PARENT="${PLUGIN_PATH%/PiconUpdater}"
 REPO_URL="https://github.com/OliOli2013/PiconUpdater/archive/refs/heads/main.zip"
-TMP_BASE="/tmp/piconupdater-install-$$"
-TMP_ZIP="$TMP_BASE/main.zip"
-TMP_EXTRACT="$TMP_BASE/extract"
-STAGE="$PLUGIN_PARENT/.PiconUpdater.new.$$"
-BACKUP="$PLUGIN_PARENT/.PiconUpdater.backup.$$"
+TMP_BASE=""
+WORK=""
+LOCK="/tmp/piconupdater-install.lock"
+LOCKED=0
 COMMITTED=0
 
 say() { echo "[PiconUpdater] $*"; }
 
 cleanup() {
-    if [ "$COMMITTED" != "1" ]; then
-        rm -rf "$STAGE" 2>/dev/null || true
-        if [ -d "$BACKUP" ] && [ ! -d "$PLUGIN_PATH" ]; then
-            say "Przywracanie poprzedniej wersji..."
-            mv "$BACKUP" "$PLUGIN_PATH" 2>/dev/null || true
+    trap '' HUP INT TERM
+    if [ "$COMMITTED" != 1 ] && [ -n "$WORK" ] && [ -d "$WORK/old" ]; then
+        say "Przywracanie poprzedniej wersji..."
+        if [ -e "$PLUGIN_PATH" ]; then
+            mv "$PLUGIN_PATH" "$WORK/failed" || WORK=""
+        fi
+        if [ -n "$WORK" ]; then
+            mv "$WORK/old" "$PLUGIN_PATH" || WORK=""
+        fi
+        if [ -z "$WORK" ]; then
+            say "Przywróć ręcznie poprzednią wersję z $BACKUP."
         fi
     fi
-    rm -rf "$TMP_BASE" 2>/dev/null || true
-    if [ "$COMMITTED" = "1" ]; then
-        rm -rf "$BACKUP" 2>/dev/null || true
-    fi
+    [ -z "$WORK" ] || rm -rf "$WORK"
+    [ -z "$TMP_BASE" ] || rm -rf "$TMP_BASE"
+    [ "$LOCKED" != 1 ] || rmdir "$LOCK"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 say "Instalator PiconUpdater by Paweł Pawełek"
+mkdir "$LOCK" || { say "Nie można założyć blokady. Sprawdź, czy instalator już działa."; exit 1; }
+LOCKED=1
+TMP_BASE=$(mktemp -d /tmp/piconupdater-install.XXXXXX)
+TMP_ZIP="$TMP_BASE/main.zip"
+TMP_EXTRACT="$TMP_BASE/extract"
 mkdir -p "$TMP_EXTRACT" "$PLUGIN_PARENT"
-rm -rf "$STAGE" "$BACKUP"
+if [ -L "$PLUGIN_PATH" ] || { [ -e "$PLUGIN_PATH" ] && [ ! -d "$PLUGIN_PATH" ]; }; then
+    say "Katalog wtyczki jest dowiązaniem lub plikiem. Instalacja przerwana."
+    exit 1
+fi
+WORK=$(mktemp -d "$PLUGIN_PARENT/.PiconUpdater.XXXXXX")
+STAGE="$WORK/new"
+BACKUP="$WORK/old"
 
 say "Pobieranie najnowszej wersji z GitHub..."
 if command -v wget >/dev/null 2>&1; then
@@ -57,7 +73,7 @@ python3 - "$TMP_ZIP" "$TMP_EXTRACT" <<'PY'
 import os, sys, zipfile
 archive, out = sys.argv[1], sys.argv[2]
 root = "PiconUpdater-main/"
-required = {"plugin.py", "ui.py", "catalog.py", "storage.py", "version", "installer.sh"}
+required = {"__init__.py", "plugin.py", "ui.py", "catalog.py", "storage.py", "version", "installer.sh"}
 seen = set()
 with zipfile.ZipFile(archive, "r") as zf:
     for info in zf.infolist():
@@ -80,7 +96,7 @@ with zipfile.ZipFile(archive, "r") as zf:
                 if not chunk:
                     break
                 f.write(chunk)
-        seen.add(rel.split("/")[0])
+        seen.add(norm)
 missing = required - seen
 if missing:
     raise SystemExit("missing required files: %s" % ", ".join(sorted(missing)))
@@ -106,10 +122,11 @@ for name in assets previews_local; do
     fi
 done
 
-for required in plugin.py ui.py catalog.py storage.py version; do
+for required in __init__.py plugin.py ui.py catalog.py storage.py version; do
     [ -f "$STAGE/$required" ] || { say "BŁĄD: brak $required w stagingu."; exit 1; }
 done
-chmod 755 "$STAGE" 2>/dev/null || true
+[ -s "$STAGE/version" ] || { say "Brak numeru wersji."; exit 1; }
+chmod 755 "$STAGE"
 find "$STAGE" -type f -exec chmod 644 {} \; 2>/dev/null || true
 chmod 755 "$STAGE/installer.sh" 2>/dev/null || true
 
