@@ -1,5 +1,5 @@
 {
-  "tag": "v2.0.2",
-  "title": "PiconUpdater 2.0.2",
-  "notes": "Poprzedni zestaw piconów jest zachowany do weryfikacji nowego. Poprawiono obsługę braku miejsca, błędów zapisu i certyfikatów HTTPS. Wymagany Python 3."
+  "tag": "v2.1.0",
+  "title": "PiconUpdater 2.1.0",
+  "notes": "W menu Baza AIO można uzupełniać braki i wymieniać wybrane picony. Podgląd, kolorowe PNG 220 × 132, filtry i kopie zastępowanych plików. Tryb AIO wymaga Pillow. Pełne paczki pozostają niezależne."
 }

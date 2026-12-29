@@ -76,7 +76,7 @@ class InstallerTransactionTests(unittest.TestCase):
 
     def package(self, omit=None):
         with zipfile.ZipFile(self.fixture, "w") as archive:
-            for f in ("plugin.py", "ui.py", "__init__.py", "catalog.py", "storage.py",
+            for f in ("plugin.py", "ui.py", "__init__.py", "catalog.py", "storage.py", "picon_match.py", "picon_review.py", "aio_channels.py",
                       "installer.sh", "version"):
                 if f != omit:
                     archive.write(ROOT / f, "PiconUpdater-main/" + f)

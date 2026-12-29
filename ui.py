@@ -822,6 +822,8 @@ class PiconUpdaterMain(Screen):
             self.session.open(MessageBox, _t("busy"), MessageBox.TYPE_INFO, timeout=4)
             return
         choices = [
+            ("Baza AIO • uzupełnij lub wymień wybrane picony" if _lang() == "pl"
+             else "AIO • add or replace selected picons", "aio"),
             (_t("tool_update"), "update"),
             (_t("tool_qr"), "qr"),
             (_t("tool_clear_cache"), "cache"),
@@ -833,7 +835,26 @@ class PiconUpdaterMain(Screen):
         if not choice:
             return
         action = choice[1]
-        if action == "qr":
+        if action == "aio":
+            try:
+                from . import picon_match
+                from .picon_review import AIOPiconReview
+                picon_match.require_image()
+                target = target_by_id(self.location_id)
+                choices = [("Wszystkie bukiety TV" if _lang() == "pl" else "All TV bouquets", "")]
+                choices.extend(picon_match.bouquets())
+                def choose_country(pick=None):
+                    if pick:
+                        modes = [("Wszystkie kraje" if _lang() == "pl" else "All countries", ""),
+                                 ("Tylko stacje z Polski" if _lang() == "pl" else "Only channels from Poland", "PL")]
+                        self.session.openWithCallback(
+                            lambda mode=None: self.session.open(
+                                AIOPiconReview, target, pick[1], _lang(), mode[1]) if mode else None,
+                            ChoiceBox, title=pick[0], list=modes)
+                self.session.openWithCallback(choose_country, ChoiceBox, title="AIO • " + target["path"], list=choices)
+            except Exception as exc:
+                self.session.open(MessageBox, str(exc), MessageBox.TYPE_ERROR)
+        elif action == "qr":
             self.open_qr()
         elif action == "cache":
             try:

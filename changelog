@@ -1,3 +1,8 @@
+PiconUpdater 2.1.0 — 2026-12-29
+
+- W menu Baza AIO można uzupełniać braki i wymieniać wybrane picony. Podgląd, kolorowe PNG 220 × 132, filtry i kopie zastępowanych plików. Tryb AIO wymaga Pillow. Pełne paczki pozostają niezależne.
+- Odczyt opisów i lamedb, rozpoznawanie wariantów oraz ochrona niejednoznacznych dopasowań.
+
 PiconUpdater 2.0.2 — 2026-12-13
 
 - Nowe picony są sprawdzane obok poprzedniego zestawu. Brak miejsca, niepełna paczka i przerwany zapis nie powodują usunięcia poprzednich piconów.

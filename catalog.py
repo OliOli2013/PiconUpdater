@@ -16,7 +16,7 @@ except ImportError:  # Python 2 fallback for a few older images
     from urllib2 import Request, urlopen
     from urlparse import urlparse
 
-PLUGIN_VERSION = "2.0.2"
+PLUGIN_VERSION = "2.1.0"
 GITHUB_RELEASES_API = "https://api.github.com/repos/picons/picons/releases?per_page=20"
 PLUGIN_VERSION_URL = "https://raw.githubusercontent.com/OliOli2013/PiconUpdater/main/version"
 CACHE_FILE = "/etc/enigma2/piconupdater_catalog.json"

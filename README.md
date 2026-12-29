@@ -1,6 +1,17 @@
-# PiconUpdater 2.0.2 for Enigma2
+# PiconUpdater 2.1.0 for Enigma2
 
-**PiconUpdater** is a rebuilt Enigma2 picon browser, updater and installer by **Paweł Pawełek**. Version 2.0.2 continues the rebuilt architecture introduced in 2.0.0 and replaces the old static package list with a dynamic catalog built from current releases of `picons/picons` and keeps the custom AIO IPTV source.
+**PiconUpdater** is a rebuilt Enigma2 picon browser, updater and installer by **Paweł Pawełek**. It combines complete picon packs with an optional, independent channel-by-channel review.
+
+## Picony z bazy AIO • wersja 2.1.0
+
+1. Żółtym przyciskiem w głównym oknie ustaw docelowy nośnik. Otwórz **MENU → Baza AIO • uzupełnij lub wymień wybrane picony**. Wybierz bukiet TV lub wszystkie bukiety. Wybierz wszystkie kraje albo ogranicz dopasowanie do polskich stacji.
+2. Niebieskim przełącz filtr między wszystkimi dopasowaniami, brakami i istniejącymi piconami SRP w wybranym katalogu. Zatrzymaj kursor na stacji, aby pobrać prawdziwy podgląd. Przy kolejnych dostępnych wariantach żółty zmienia propozycję przed zaznaczeniem.
+3. **OK** zaznacza lub odznacza obejrzany picon. Zielony wyświetla łączną liczbę uzupełnień i wymian, także tych ukrytych bieżącym filtrem. Dopiero potwierdzenie zapisuje dokładnie obejrzane PNG 220 × 132 z zachowaniem proporcji i kolorów. Czerwony pozwala zrezygnować.
+4. Starsze grafiki zastąpionych plików trafiają do katalogu z datą w `.picon.aio-backups` obok katalogu `picon` na tym samym nośniku. Lokalizację zobaczysz po zapisie. W razie potrzeby skopiuj wybrane PNG z kopii do katalogu piconów. Pełna instalacja paczki w głównym oknie nadal wymienia cały zestaw.
+
+Tryb AIO wymaga Pillow (zależnie od obrazu `python3-pillow` lub `python3-pil`) i połączenia HTTPS. Pełne paczki działają bez Pillow. Obsługiwane są rastrowe PNG, JPEG i WebP dostępne w danej kompilacji Pillow. Wtyczka omija grafiki puste i monochromatyczne, nierozpoznane, zamknięte i niejednoznaczne stacje, wspólne zerowe referencje oraz dowiązania poza wybranym katalogiem. Lista dopasowań oznacza dostępność adresu w katalogu. Dopiero podgląd potwierdza pobranie obrazu.
+
+Nazwy pochodzą z opisów bukietów lub lamedb /4/ i /5/. Dla nowego bukietu AIO wtyczka sprawdza jego sumę SHA-256 przed użyciem identyfikatorów wariantów z towarzyszącego pliku `.tv.aio.json`. Kody krajów w nawiasach kwadratowych pomagają odróżniać stacje. Wtyczka pobiera indeks i dopasowuje nazwy lokalnie, bez wysyłania list, adresów strumieni ani danych logowania.
 
 ## Main functions
 
